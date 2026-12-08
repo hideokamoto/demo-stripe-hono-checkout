@@ -86,6 +86,10 @@ workflows:
           requires:
             - test
       - deploy-production:
+          # Consecutive merges to main deploy one at a time. When a newer
+          # pipeline is waiting, an older deploy is skipped, so production
+          # never goes back to an older commit.
+          serial-group: << pipeline.project.slug >>/deploy-production
           context: cloudflare
           requires:
             - test

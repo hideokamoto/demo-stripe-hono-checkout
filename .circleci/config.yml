@@ -39,6 +39,21 @@ jobs:
       - node/install-packages:
           pkg-manager: npm
       - run:
+          # serial-group skips an older deploy only while a newer one waits or
+          # runs. A deploy whose tests finish after a newer deploy has ended
+          # would still run, so stop when main has moved past this commit.
+          name: Skip when main has a newer commit
+          command: |
+            LATEST=$(git ls-remote "https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}.git" refs/heads/main | cut -f1)
+            if [ -z "$LATEST" ]; then
+              echo "Could not read the head of main" >&2
+              exit 1
+            fi
+            if [ "$LATEST" != "$CIRCLE_SHA1" ]; then
+              echo "main is at $LATEST, so this deploy of $CIRCLE_SHA1 is skipped"
+              circleci-agent step halt
+            fi
+      - run:
           name: Set deploy marker name
           command: |
             echo "export DEPLOY_NAME=\"stripe-hono-practice-${CIRCLE_WORKFLOW_ID}\"" >> "$BASH_ENV"
@@ -86,9 +101,9 @@ workflows:
           requires:
             - test
       - deploy-production:
-          # Consecutive merges to main deploy one at a time. When a newer
-          # pipeline is waiting, an older deploy is skipped, so production
-          # never goes back to an older commit.
+          # Consecutive merges to main deploy one at a time, newest pipeline
+          # first. The job itself also skips a commit that is no longer the
+          # head of main.
           serial-group: << pipeline.project.slug >>/deploy-production
           context: cloudflare
           requires:

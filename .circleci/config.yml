@@ -4,6 +4,10 @@ orbs:
   node: circleci/node@7.2.1
 
 jobs:
+  # Required status check on main. Renovate PRs merge once this passes.
+  all-tests-passed:
+    type: no-op
+
   test:
     executor:
       name: node/default
@@ -78,6 +82,9 @@ workflows:
   build-deploy:
     jobs:
       - test
+      - all-tests-passed:
+          requires:
+            - test
       - deploy-production:
           context: cloudflare
           requires:
